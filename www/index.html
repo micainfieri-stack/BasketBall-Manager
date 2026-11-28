@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Basketball Manager</title>
+<style>
+:root{--bg:#f2f3f5;--card:#fff;--tx:#111;--mut:#667;--bd:#0002}
+body.dark{--bg:#0a0f1c;--card:#1a2236;--tx:#eee;--mut:#9ab;--bd:#fff3}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+header h1{font-size:20px;margin:0}
+button{font:inherit;cursor:pointer}
+.icon{background:none;border:0;color:var(--tx);font-size:26px}
+.page{display:none;padding:16px;padding-bottom:90px}.page.on{display:block}
+.big{display:block;width:100%;padding:28px;margin:16px 0;border:0;border-radius:16px;font-size:22px;font-weight:700;color:#fff;text-transform:uppercase}
+.or{background:#f57c00}.bl{background:#1565c0}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 1px 4px var(--bd)}
+input[type=text],textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #889;background:transparent;color:var(--tx);font:inherit}
+.add{background:#2e7d32;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700}
+.item{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;margin:8px 0;background:var(--card);border:2px solid transparent;box-shadow:0 1px 4px var(--bd)}
+.item.new{border-color:#f9a825;background:#fff3cd;color:#111}
+body.dark .item.new{background:#3a3210;color:#eee}
+.top{display:flex;align-items:center;gap:10px}
+.badge{background:#f9a825;color:#000;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px}
+.n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n small{color:var(--mut);display:block}
+.top img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+.del{background:none;border:0;font-size:18px}
+.back{background:none;border:0;color:var(--tx);font-size:16px;padding:0 0 8px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:14px 0}
+.list{background:var(--card);border-radius:14px;padding:4px 16px;box-shadow:0 1px 4px var(--bd)}
+.link{display:block;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:14px 0;font-size:17px}
+.note{background:#d32f2f;color:#fff;font-weight:600;border-radius:10px;padding:10px 12px;margin:8px 0;display:flex;gap:10px;align-items:flex-start;white-space:pre-wrap}
+.note span{flex:1}.note button{background:none;border:0;color:#fff;font-size:16px}
+.send{background:#d32f2f;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;margin-top:8px}
+footer{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+footer a{pointer-events:auto}footer img{width:44px;height:44px}
+#vw{display:none;position:fixed;inset:0;background:#111;z-index:9;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#vbar{display:flex;justify-content:space-between;padding:6px 10px}
+#vbar button{background:#333;color:#fff;border:0;border-radius:8px;padding:8px 14px;margin-left:6px;font-size:16px}
+#vs{flex:1;overflow:auto;touch-action:pan-x pan-y}
+#vc{width:100%}#vc img,#vc canvas{width:100%;height:auto;display:block;margin-bottom:6px;background:#fff}
+</style></head><body>
+<header><h1 id="ttl">Basketball Manager</h1><button class="icon" onclick="go('set')" aria-label="Impostazioni">⚙️</button></header>
+<section id="home" class="page on">
+<button class="big or" onclick="go('orari')">Orari allenamenti</button>
+<button class="big bl" onclick="go('cal')">Calendari partite</button>
+</section>
+<section id="orari" class="page"></section>
+<section id="cal" class="page"></section>
+<section id="omaggio" class="page"></section>
+<section id="set" class="page"><button class="back" onclick="go('home')">← Indietro</button>
+<div class="list"><div class="row"><span>Tema scuro</span><input type="checkbox" id="th" onchange="theme(this.checked)"></div>
+<button class="link" onclick="go('extra')">Extra ›</button></div></section>
+<section id="extra" class="page"><button class="back" onclick="go('set')">← Indietro</button>
+<div class="list"><button class="link" onclick="go('omaggio')">Archivio biglietti omaggio ›</button></div></section>
+<footer>
+<a href="https://www.fip.it" target="_blank"><img src="img/fip.svg" alt="FIP"></a>
+<a href="https://myfip.it" target="_blank"><img src="img/myfip.svg" alt="MyFIP"></a></footer>
+<div id="vw"><div id="vbar"><button onclick="closeV()">✕ Chiudi</button><span><button onclick="zoomBy(1.4)">＋</button><button onclick="zoomBy(1/1.4)">－</button></span></div>
+<div id="vs"><div id="vc"></div></div></div>
+<script src="lib/pdf.min.js"></script>
+<script>
+const CFG={
+ orari:{t:'Orari allenamenti',acc:'application/pdf',lbl:'Aggiungi PDF',notes:true},
+ cal:{t:'Calendari partite',acc:'image/*',lbl:'Aggiungi immagine',notes:true},
+ omaggio:{t:'Archivio biglietti omaggio',acc:'application/pdf,image/*',lbl:'Aggiungi biglietto'}};
+const BACK={orari:'home',cal:'home',omaggio:'extra',extra:'set',set:'home'};
+let db,cur='home';const req=indexedDB.open('bm',1);
+req.onupgradeneeded=e=>e.target.result.createObjectStore('f',{keyPath:'id',autoIncrement:true});
+req.onsuccess=e=>{db=e.target.result};
+const tx=m=>db.transaction('f',m).objectStore('f');
+const all=()=>new Promise(r=>{tx('readonly').getAll().onsuccess=e=>r(e.target.result)});
+const put=o=>new Promise(r=>{tx('readwrite').put(o).onsuccess=r});
+const rm=id=>new Promise(r=>{tx('readwrite').delete(id).onsuccess=r});
+const $=id=>document.getElementById(id);
+function go(p){cur=p;document.querySelectorAll('.page').forEach(s=>s.classList.remove('on'));$(p).classList.add('on');
+ $('ttl').textContent=CFG[p]?CFG[p].t:p=='set'?'Impostazioni':p=='extra'?'Extra':'Basketball Manager';
+ if(CFG[p])render(p)}
+function goBack(){if($('vw').style.display=='flex')closeV();else if(cur=='home'){try{Capacitor.Plugins.App.exitApp()}catch(e){}}else go(BACK[cur]||'home')}
+try{Capacitor.Plugins.App.addListener('backButton',goBack)}catch(e){}
+async function render(k){const c=CFG[k],s=$(k);
+ const rec=(await all()).filter(x=>x.k==k);
+ const notes=rec.filter(x=>x.kind=='note').sort((a,b)=>b.t-a.t);
+ const items=rec.filter(x=>x.kind!='note').sort((a,b)=>b.t-a.t);
+ s.innerHTML=`<button class="back" onclick="go('${BACK[k]}')">← Indietro</button>
+ ${c.notes?`<div class="card"><label>Note</label><textarea id="nt_${k}" rows="2" placeholder="Scrivi una nota…"></textarea><button class="send" onclick="sendNote('${k}')">Invia</button></div>`:''}
+ <div id="n_${k}"></div>
+ <button class="add" onclick="$('in_${k}').click()">＋ ${c.lbl}</button>
+ <input type="file" id="in_${k}" accept="${c.acc}" multiple hidden onchange="addF('${k}',this.files)">
+ <div id="l_${k}"></div>`;
+ const nl=$('n_'+k);
+ notes.forEach(x=>{const d=document.createElement('div');d.className='note';
+  d.innerHTML='<span></span><button>✕</button>';d.firstChild.textContent=x.text;
+  d.querySelector('button').onclick=async()=>{if(confirm('Eliminare la nota?')){await rm(x.id);render(k)}};nl.appendChild(d)});
+ const l=$('l_'+k);
+ items.forEach((x,i)=>{const d=document.createElement('div');d.className='item'+(i==0?' new':'');
+  const img=x.type.startsWith('image/');
+  d.innerHTML='<div class="top">'+(img?`<img src="${URL.createObjectURL(x.blob)}">`:'<span style="font-size:32px">📄</span>')+
+  `<div class="n"><span></span><small>${new Date(x.t).toLocaleString('it-IT')}</small></div>${i==0?'<span class="badge">PIÙ RECENTE</span>':''}<button class="del">🗑</button></div><input type="text" class="days" placeholder="Giorni coperti (es. Lun – Mer – Ven)">`;
+  d.querySelector('.n span').textContent=x.name;
+  const inp=d.querySelector('.days');inp.value=x.days||'';
+  inp.onchange=()=>{x.days=inp.value;put(x)};
+  d.querySelector('.top').onclick=()=>openF(x);
+  d.querySelector('.del').onclick=async e=>{e.stopPropagation();if(confirm('Eliminare?')){await rm(x.id);render(k)}};
+  l.appendChild(d)});
+ if(!items.length)l.innerHTML='<p style="opacity:.7">Nessun file.</p>'}
+async function sendNote(k){const t=$('nt_'+k).value.trim();if(!t)return;await put({k,kind:'note',text:t,t:Date.now()});render(k)}
+async function addF(k,fl){let t=Date.now();for(const f of fl){await put({k,name:f.name,type:f.type||'application/pdf',blob:f,days:'',t:t++})}render(k)}
+/* visualizzatore con zoom */
+let z=1;
+function setZ(n,mx,my){n=Math.min(5,Math.max(1,n));const s=$('vs'),c=$('vc');
+ const fx=(s.scrollLeft+mx)/c.offsetWidth,fy=(s.scrollTop+my)/c.offsetHeight;
+ z=n;c.style.width=(z*100)+'%';s.scrollLeft=fx*c.offsetWidth-mx;s.scrollTop=fy*c.offsetHeight-my}
+function zoomBy(f){const s=$('vs');setZ(z*f,s.clientWidth/2,s.clientHeight/2)}
+(()=>{const s=$('vs');let d0=0,z0=1,last=0,moved=false;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ s.addEventListener('touchstart',e=>{moved=e.touches.length>1;if(e.touches.length==2){d0=dist(e.touches);z0=z}},{passive:true});
+ s.addEventListener('touchmove',e=>{moved=true;if(e.touches.length==2){e.preventDefault();const r=s.getBoundingClientRect(),t=e.touches;
+  setZ(z0*dist(t)/d0,(t[0].clientX+t[1].clientX)/2-r.left,(t[0].clientY+t[1].clientY)/2-r.top)}},{passive:false});
+ s.addEventListener('touchend',e=>{if(e.touches.length==0&&!moved){const n=Date.now();
+  if(n-last<300){const t=e.changedTouches[0],r=s.getBoundingClientRect();setZ(z>1.2?1:2.5,t.clientX-r.left,t.clientY-r.top);last=0}else last=n}})})();
+function closeV(){$('vw').style.display='none';$('vc').innerHTML=''}
+async function openF(x){const c=$('vc');z=1;c.style.width='100%';c.innerHTML='<p style="color:#fff;padding:12px">Caricamento…</p>';
+ $('vw').style.display='flex';$('vs').scrollTo(0,0);
+ if(x.type.startsWith('image/')){c.innerHTML='';const i=new Image();i.src=URL.createObjectURL(x.blob);c.appendChild(i);return}
+ try{pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await x.blob.arrayBuffer()}).promise;c.innerHTML='';
+  for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n),vp=pg.getViewport({scale:2.5}),cv=document.createElement('canvas');
+   cv.width=vp.width;cv.height=vp.height;c.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
+ catch(e){c.innerHTML='<p style="color:#fff;padding:12px">Impossibile aprire il PDF.</p>'}}
+function theme(d){document.body.classList.toggle('dark',d);localStorage.setItem('dark',d?1:0)}
+const dk=localStorage.getItem('dark')==1;$('th').checked=dk;theme(dk);
+</script></body></html>
